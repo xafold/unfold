@@ -252,7 +252,7 @@ body{margin:0;background:var(--u-page);color:var(--u-text);font:14px/1.6 ui-sans
 :is([data-fill],.iso-plate:fullscreen) :is(.u-say,.u-cc){font-size:clamp(14px,.45vw + 9px,21px)}
 :is([data-fill],.iso-plate:fullscreen) .u-steps button{font-size:clamp(11px,.3vw + 7px,14px)}
 :is([data-fill],.iso-plate:fullscreen) .iso-plate-corner{font-size:clamp(10.5px,.3vw + 6px,13px)}
-[data-unfold-video] .u-steps :is(.u-play,.u-voice,.u-full){display:none}
+[data-unfold-video] :is(.u-steps,.u-controls,.iso-plate-corner:is([data-corner="hint"],[data-corner="readout"])){display:none}
 [data-unfold-video] .u-stage[data-voice] .u-cc{display:grid}
 [data-unfold-video] .u-stage:focus-visible{outline:none}
 </style><figure class="iso-figure"><div class="iso-plate"><div class="iso-plate-corners" aria-hidden="true"><span class="iso-plate-corner" data-corner="fig">Fig 2</span><span class="iso-plate-corner" data-corner="title">B-tree insert</span><span class="iso-plate-corner" data-corner="hint">← → scene · ↑ ↓ key</span><span class="iso-plate-corner" data-corner="readout" data-readout></span></div><style>.u-stage[data-scene="0"] .u-at[data-at="0"]{opacity:1;visibility:visible;transition:opacity .4s var(--u-ease) .2s,visibility 0s .2s}

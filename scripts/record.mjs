@@ -6,8 +6,8 @@
 // starts. Then it rebuilds the video from the frames at their real times and lays the same clips (the page's own
 // data-audio) under it at the logged times.
 //   --viewport  frames are the whole window (--width x --height), not the card: for a full-window page and a video.
-//   --video     marks the page as a video (html[data-unfold-video]): the Play, Voice and Full screen buttons hide,
-//               and the narration shows as captions under the drawing.
+//   --video     marks the page as a video (html[data-unfold-video]): the scene buttons, the controls, the key hint
+//               and the readout hide, and the narration shows as captions under the drawing.
 //   --theme     emulate the reader's colour scheme (an Artifact page follows it).
 // scripts/video.mjs runs this with --viewport --video at 1920 x 1080 and builds the page first.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";

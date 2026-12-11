@@ -1092,7 +1092,7 @@ ${HUES.map((h) => `[data-hue="${h}"]{--hue:var(--unfold-${h})}`).join("")}[data-
 :is([data-fill],.iso-plate:fullscreen) :is(.u-say,.u-cc){font-size:clamp(14px,.45vw + 9px,21px)}
 :is([data-fill],.iso-plate:fullscreen) .u-steps button{font-size:clamp(11px,.3vw + 7px,14px)}
 :is([data-fill],.iso-plate:fullscreen) .iso-plate-corner{font-size:clamp(10.5px,.3vw + 6px,13px)}
-[data-unfold-video] .u-steps :is(.u-play,.u-voice,.u-full){display:none}
+[data-unfold-video] :is(.u-steps,.u-controls,.iso-plate-corner:is([data-corner="hint"],[data-corner="readout"])){display:none}
 [data-unfold-video] .u-stage[data-voice] .u-cc{display:grid}
 [data-unfold-video] .u-stage:focus-visible{outline:none}
 `;

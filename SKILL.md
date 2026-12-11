@@ -141,7 +141,7 @@ Every page fills the whole window of the device that opens it, also inside a cla
 
 ## Video
 
-`scripts/video.mjs` turns a figure into a narrated MP4. It builds the page (`build.mjs --artifact` into a temp folder, so the checked-in pages stay as they are), plays the tour full-window in headless Chrome at 1920 x 1080, and lays the scene clips under the frames at the times they played. The narration also shows as captions under the drawing, and the Play, Voice and Full screen buttons are hidden.
+`scripts/video.mjs` turns a figure into a narrated MP4. It builds the page (`build.mjs --artifact` into a temp folder, so the checked-in pages stay as they are), plays the tour full-window in headless Chrome at 1920 x 1080, and lays the scene clips under the frames at the times they played. The narration also shows as captions under the drawing. The video hides what a viewer cannot use: the scene buttons, the controls (number fields, pickers, the step control), the key hint and the readout corner. The colour key stays.
 
 ```bash
 node ${CLAUDE_SKILL_DIR}/scripts/video.mjs <figure folder> --out <file stem>                    # the clips the build already has

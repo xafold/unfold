@@ -189,7 +189,7 @@ What each command does:
 
 ### Make a video
 
-`scripts/video.mjs` builds a figure, plays its tour full screen in headless Chrome at 1920 x 1080, and writes an MP4 with the voice and the narration as captions. It needs ffmpeg and Chrome. Run it from the repo root:
+`scripts/video.mjs` builds a figure, plays its tour full screen in headless Chrome at 1920 x 1080, and writes an MP4 with the voice and the narration as captions. The video leaves out the scene buttons, the controls, the key hint and the readout, and keeps the colour key. It needs ffmpeg and Chrome. Run it from the repo root:
 
 ```bash
 # with the clips the figure already has
