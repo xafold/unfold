@@ -845,7 +845,7 @@ const TTS = {
   elevenlabs: {
     keys: ["ELEVENLABS_API_KEY", "XI_API_KEY"],
     model: "eleven_multilingual_v2",
-    voice: "JBFqnCBsd6RMkjVDRZzb",
+    voice: "zs057lc0shdaAFXkm2Fm",
     request: (text, { key, model, voice }) => ({
       url: `${(process.env.ELEVENLABS_BASE_URL || "https://api.elevenlabs.io").replace(/\/$/, "")}/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=pcm_24000`,
       headers: { "xi-api-key": key },

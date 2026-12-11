@@ -39,7 +39,7 @@ Do this before you write the script.
 |---|---|---|---|---|---|
 | `gemini` | `GEMINI_API_KEY` | `gemini-3.8-flash-tts` | `gemini-3.1-flash-tts-preview`, `gemini-2.5-pro-preview-tts` | `Kore` | `Puck`, `Charon`, `Aoede`, `Fenrir`, `Leda` |
 | `openai` | `OPENAI_API_KEY` | `gpt-4o-mini-tts` | `tts-1`, `tts-1-hd` | `coral` | `alloy`, `nova`, `sage`, `onyx`, `shimmer` |
-| `elevenlabs` | `ELEVENLABS_API_KEY` | `eleven_multilingual_v2` | `eleven_flash_v2_5` | `JBFqnCBsd6RMkjVDRZzb` (George) | any voice ID from the user's ElevenLabs voice library |
+| `elevenlabs` | `ELEVENLABS_API_KEY` | `eleven_multilingual_v2` | `eleven_flash_v2_5` | `zs057lc0shdaAFXkm2Fm` | any voice ID from the user's ElevenLabs voice library, such as `JBFqnCBsd6RMkjVDRZzb` (George) |
 
 The Gemini models were listed by the API on 2026-11-04. The OpenAI and ElevenLabs names are from their docs: check them there if a request fails with "model not found". The Gemini free tier allows 10 requests a day per model. A figure needs one request per scene.
 

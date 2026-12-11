@@ -157,7 +157,7 @@ async function check() {
     ok(`build sent ${requests.length} requests, one per voiced scene`);
     for (const r of requests) {
       assert.equal(r.method, "POST");
-      assert.equal(r.path, "/v1/text-to-speech/JBFqnCBsd6RMkjVDRZzb", "the default ElevenLabs voice, not the pinned Gemini voice");
+      assert.equal(r.path, "/v1/text-to-speech/zs057lc0shdaAFXkm2Fm", "the default ElevenLabs voice, not the pinned Gemini voice");
       assert.equal(r.format, "pcm_24000");
       assert.ok(r.keyOk, "the key goes in the xi-api-key header");
       assert.equal(r.type, "application/json");

@@ -126,7 +126,7 @@ With `--voice`, Claude asks which provider to use. Set the key in your shell pro
 |---|---|---|
 | Gemini | `GEMINI_API_KEY` | `Kore` |
 | OpenAI | `OPENAI_API_KEY` | `coral` |
-| ElevenLabs | `ELEVENLABS_API_KEY` | George |
+| ElevenLabs | `ELEVENLABS_API_KEY` | `zs057lc0shdaAFXkm2Fm` |
 
 With no key, the page uses the browser's built-in voice. The clips are saved as MP3 files next to the page, so a rebuild needs no key.
 
@@ -200,7 +200,7 @@ export ELEVENLABS_API_KEY=...        # in your shell profile, not in the chat
 node scripts/video.mjs examples/attention-head --tts elevenlabs --out /tmp/attention-head-elevenlabs
 ```
 
-Options: `--voice <ElevenLabs voice ID>`, `--size 1080x1920` for a vertical phone video, `--theme light`, `--gif`. The new clips are saved in the figure's `voice/` folder, so a second run makes no request.
+Options: `--voice <ElevenLabs voice ID>` (the default is `zs057lc0shdaAFXkm2Fm`), `--size 1080x1920` for a vertical phone video, `--theme light`, `--gif`. The new clips are saved in the figure's `voice/` folder, so a second run makes no request.
 
 `node scripts/video.mjs --check` tests the voice path without a browser or a key: a local server answers like the ElevenLabs API, and the check looks at each request, the clips in the page, the cache, a refused key and the final MP4. Add `--live` to also send one real request when `ELEVENLABS_API_KEY` is set.
 
