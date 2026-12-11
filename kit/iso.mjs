@@ -556,8 +556,11 @@ export function plateHtml({ fig, title, hint, readout = "", keys = [], caption, 
         : "";
     return `<figure class="iso-figure"><div class="iso-plate"><div class="iso-plate-corners" aria-hidden="true">${corner("fig", fig)}${title ? corner("title", title) : ""}${hint ? corner("hint", hint) : ""}${corner("readout", readout, " data-readout")}</div>${body}</div>${legend}</figure>`;
 }
+// width: a column width in px, or "full": the page fills the whole window (main gets data-fill, no outer margin).
 export function pageHtml({ title, theme = "dark", body, script = "", width = 650 }) {
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title><style>${ISO_CSS}${PAGE_CSS.replace("__WIDTH__", String(width))}</style></head><body class="iso" data-theme="${theme}"><main class="iso-page">${body}</main>${script ? `<script type="module">${script.replace(/<\/(script)/gi, "<\\/$1")}</script>` : ""}</body></html>`;
+    const full = width === "full";
+    const css = full ? FULL_PAGE_CSS : PAGE_CSS.replace("__WIDTH__", String(width));
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>${escape(title)}</title><style>${ISO_CSS}${css}</style></head><body class="iso" data-theme="${theme}"><main class="iso-page"${full ? " data-fill" : ""}>${body}</main>${script ? `<script type="module">${script.replace(/<\/(script)/gi, "<\\/$1")}</script>` : ""}</body></html>`;
 }
 const PAGE_CSS = `
 *{box-sizing:border-box}
@@ -566,6 +569,7 @@ body[data-theme="light"]{color-scheme:light}
 body{margin:0;background:var(--u-page);color:var(--u-text);font:14px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
 .iso-page{width:min(__WIDTH__px,100% - 32px);margin:64px auto 96px}
 `;
+const FULL_PAGE_CSS = PAGE_CSS.replace(".iso-page{width:min(__WIDTH__px,100% - 32px);margin:64px auto 96px}", ".iso-page{width:100%;margin:0 0 64px}");
 export const ISO_CSS = `
 .iso{
   --u-page:#0b0b0b;--u-card:#131313;--u-text:#a3a3a3;--u-strong:#e6e6e6;--u-muted:#6e6e6e;

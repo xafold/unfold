@@ -44,6 +44,7 @@ Fractions are 0..1 across the element.
   ["until", js, timeoutMs?]               poll a JS expression until it is truthy (default 10 s); a timeout stops the run with exit 1
   ["eval", js]                            run JS in the page and print the result
   ["shot", out.png, sel?, scale?, [x,y,w,h]?]           screenshot an element, or a region of it in CSS px
+                                          (sel ":viewport" captures the visible window)
   ["lines", out.png?, sel?, options?]     check every texture line's two ends: each must land on a stroke, a dot or an outline
                                           (within options.tolerance, 1 viewBox px), or hide under a fill painted later; a short
                                           straight mark (a tick) needs one rooted end; lines with data-free and fade ramps are
@@ -72,10 +73,10 @@ function chromePath() {
     "/usr/bin/chromium-browser",
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
   ].filter(Boolean);
-  const playwright = join(homedir(), "Library/Caches/ms-playwright");
+  const playwright = [join(homedir(), "Library/Caches/ms-playwright"), join(homedir(), ".cache/ms-playwright")].find(existsSync) ?? "";
   if (existsSync(playwright)) {
     for (const dir of readdirSync(playwright).sort().reverse()) {
-      for (const sub of ["chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing", "chrome-mac/Chromium.app/Contents/MacOS/Chromium", "chrome-linux/chrome"]) {
+      for (const sub of ["chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing", "chrome-mac/Chromium.app/Contents/MacOS/Chromium", "chrome-linux/chrome", "chrome-linux64/chrome"]) {
         candidates.push(join(playwright, dir, sub));
       }
     }
@@ -176,8 +177,14 @@ async function main() {
     await sleep(1200);
     const targetOf = (selector, fallback = ".iso-plate") => `(()=>{const select=${JSON.stringify(selector ?? null)};const el=document.querySelector(select??${JSON.stringify(fallback)});if(select!==null&&!el)throw new Error("Drive target not found: "+select);return el})()`;
     const boxOf = (selector) => evaluate(`(()=>{const el=${targetOf(selector)}||document.body;const r=el.getBoundingClientRect();return {x:r.left,y:r.top,w:r.width,h:r.height,sx:scrollX,sy:scrollY}})()`);
-    const readout = (selector) => evaluate(selector == null ? `(document.querySelector("[data-readout]")||{}).textContent||""` : `(()=>{const el=${targetOf(selector)};return(el.matches('[data-readout]')?el:el.querySelector('[data-readout]')||el.closest('.iso-plate')?.querySelector('[data-readout]')||{}).textContent||""})()`);
+    const readout = (selector) => evaluate(selector == null || selector === ":viewport" ? `(document.querySelector("[data-readout]")||{}).textContent||""` : `(()=>{const el=${targetOf(selector)};return(el.matches('[data-readout]')?el:el.querySelector('[data-readout]')||el.closest('.iso-plate')?.querySelector('[data-readout]')||{}).textContent||""})()`);
     const capture = async (selector, scale = 1, region) => {
+      // ":viewport" captures the window as the reader sees it (a video frame of a full-window page).
+      if (selector === ":viewport") {
+        const view = await evaluate(`({x:scrollX,y:scrollY,w:innerWidth,h:innerHeight})`);
+        const shot = await send("Page.captureScreenshot", { format: "png", clip: { x: view.x, y: view.y, width: view.w, height: view.h, scale } });
+        return shot.result.data;
+      }
       const box = await boxOf(selector);
       const x = box.x + box.sx;
       const y = box.y + box.sy;

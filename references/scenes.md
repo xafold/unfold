@@ -56,6 +56,9 @@ Chained products reuse it: X on the left feeds W_Q, W_K and W_V above Q, K and V
 
 `pageHtml` adds the runtime before your script. It defines:
 
+- **Full window.** On a page with `width: "full"` (the default; `main` has `data-fill`) or while the card is in full screen, the runtime sets `--u-room` on the stage: the window height minus everything in the card that is not the drawing. The drawing is `max-height: var(--u-room)`, so it scales to fit and stays centred (the SVG keeps its aspect). It measures again on resize, on a scene change and when the narrow layout switches. The **Full screen** button shows only where `document.fullscreenEnabled` is true.
+- **Video mode.** `record.mjs --video` sets `data-unfold-video` on `<html>` after it presses Play: the Play, Voice and Full screen buttons hide, and the narration shows as captions even with the voice on.
+
 - `UNFOLD.stage`: the `.u-stage` element.
 - `UNFOLD.go(i)`, `UNFOLD.scene()`, `UNFOLD.pause()`.
 - The tour: it starts paused. `stageHtml` puts a Play button before the scene buttons. Play advances one scene every `dwell` ms while the figure is on screen, stops at the last scene, and stops at any input. It never starts again by itself. Play on the last scene starts again from scene 1.

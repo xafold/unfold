@@ -244,7 +244,10 @@ export function stageHtml({ scenes, svg, label, css = "", key = "", dwell = 6500
   const beatsOf = (s, i) =>
     s.beats?.length > 1 ? ` data-cues="${s.beats.map((b) => b.cue).join("|")}" data-chars="${s.beats.map((b) => b.text.length).join(" ")}"${audio[i]?.beats ? ` data-beats="${audio[i].beats.join(" ")}"` : ""}` : "";
   const cc = voiced ? `<div class="u-cc">${scenes.map((s, i) => `<p class="u-at" data-at="${i}"${audio[i]?.src ? ` data-audio="${audio[i].src}"` : ""}${beatsOf(s, i)}>${s.voice ?? ""}</p>`).join("")}</div>` : "";
-  const play = `<button type="button" class="u-play" aria-pressed="false"><span>▶</span>Play</button>` + (voiced ? `<button type="button" class="u-voice" aria-pressed="true" hidden><span>♪</span>Voice</button>` : "");
+  const play =
+    `<button type="button" class="u-play" aria-pressed="false"><span>▶</span>Play</button>` +
+    (voiced ? `<button type="button" class="u-voice" aria-pressed="true" hidden><span>♪</span>Voice</button>` : "") +
+    `<button type="button" class="u-full" aria-pressed="false" hidden><span>⛶</span>Full screen</button>`;
   const steps = play + scenes.map((s, i) => `<button type="button" data-go="${i}"${i === 0 ? ' aria-current="step"' : ""}><span>${i + 1}</span>${esc(s.name)}</button>`).join("");
   const name = time?.label ?? "step";
   const timer = time
@@ -406,6 +409,7 @@ function runtime() {
     });
     scope();
     fit();
+    room();
     stage.dispatchEvent(new CustomEvent("unfold:scene", { detail: { scene, by } }));
     if (by === "user") setPlaying(false);
     held = false;
@@ -531,8 +535,37 @@ function runtime() {
       if (on === stage.hasAttribute("data-narrow")) return;
       stage.toggleAttribute("data-narrow", on);
       fit();
+      room();
       stage.dispatchEvent(new CustomEvent("unfold:layout", { detail: { narrow: on } }));
     }).observe(stage);
+  // Full window: on a page built with width "full" (main has data-fill), or while the card is in full screen, the
+  // drawing grows to the width of the window but never taller than the room left by the equation bar, the text and
+  // the buttons, so the whole card fits on one screen at any size. --u-room is that height in px.
+  const plate = stage.closest(".iso-plate") ?? stage;
+  const filled = !!stage.closest("[data-fill]");
+  function room() {
+    if (!svg) return;
+    if (!filled && document.fullscreenElement !== plate) return stage.style.removeProperty("--u-room");
+    const cs = getComputedStyle(plate);
+    let used = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    for (const el of plate.children) if (getComputedStyle(el).position !== "absolute") used += el.getBoundingClientRect().height;
+    used -= svg.getBoundingClientRect().height;
+    stage.style.setProperty("--u-room", `${Math.max(220, Math.floor(innerHeight - used))}px`);
+  }
+  addEventListener("resize", room);
+  document.fonts?.ready.then(room);
+  const fullBtn = stage.querySelector(".u-full");
+  if (fullBtn && document.fullscreenEnabled && plate.requestFullscreen) {
+    fullBtn.hidden = false;
+    fullBtn.addEventListener("click", () => (document.fullscreenElement ? document.exitFullscreen() : plate.requestFullscreen()).catch(() => {}));
+    document.addEventListener("fullscreenchange", () => {
+      const on = document.fullscreenElement === plate;
+      fullBtn.setAttribute("aria-pressed", String(on));
+      fullBtn.lastChild.textContent = on ? "Exit full screen" : "Full screen";
+      room();
+    });
+  }
+  room();
   scope();
   new IntersectionObserver((entries) => (visible = entries[entries.length - 1].isIntersecting), { rootMargin: "120px 0px" }).observe(stage);
   next = performance.now() + dwell;
@@ -665,12 +698,28 @@ export function readScript(file) {
 // page reads it with the browser's own voice) when there is no key and no cached clip, or the request fails.
 // `style` is an optional short direction: Gemini reads it before the text (keep it a tag, "[calm, warm teacher]",
 // or it can be read aloud), OpenAI gets it as instructions, ElevenLabs has no such field and ignores it.
+//
+// Environment overrides (scripts/video.mjs sets them; a build needs none):
+//   UNFOLD_TTS_FORCE=1   UNFOLD_TTS_PROVIDER, UNFOLD_TTS_MODEL and UNFOLD_TTS_VOICE win over the values pinned in
+//                        build.mjs, and a pinned model or voice of another provider is dropped (Kore is no ElevenLabs voice).
+//   UNFOLD_VOICE_DIR     cache the clips here instead of `dir` (a test that must not touch the example's voice/ folder).
+//   UNFOLD_TTS_STRICT=1  throw when a voiced scene gets no recorded clip, instead of falling back to the browser's voice.
+//   ELEVENLABS_BASE_URL  another address for the ElevenLabs API (a local mock in `node scripts/video.mjs --check`).
+// Keys are read from the environment only. Never write a key into a file.
 export async function narrate(scenes, { dir, provider, model, voice, style = "" } = {}) {
-  provider ||= process.env.UNFOLD_TTS_PROVIDER || Object.keys(TTS).find((name) => TTS[name].keys.some((k) => process.env[k])) || "gemini";
+  const env = process.env;
+  if (env.UNFOLD_TTS_FORCE === "1") {
+    if (env.UNFOLD_TTS_PROVIDER && env.UNFOLD_TTS_PROVIDER !== provider) (model = undefined), (voice = undefined);
+    provider = env.UNFOLD_TTS_PROVIDER || provider;
+    model = env.UNFOLD_TTS_MODEL || model;
+    voice = env.UNFOLD_TTS_VOICE || voice;
+  }
+  dir = env.UNFOLD_VOICE_DIR || dir;
+  provider ||= env.UNFOLD_TTS_PROVIDER || Object.keys(TTS).find((name) => TTS[name].keys.some((k) => env[k])) || "gemini";
   const tts = TTS[provider];
   if (!tts) throw new Error(`narrate: unknown provider "${provider}". Use ${Object.keys(TTS).join(", ")}.`);
-  model ??= process.env.UNFOLD_TTS_MODEL ?? tts.model;
-  voice ??= process.env.UNFOLD_TTS_VOICE ?? tts.voice;
+  model ??= env.UNFOLD_TTS_MODEL ?? tts.model;
+  voice ??= env.UNFOLD_TTS_VOICE ?? tts.voice;
   let key = tts.keys.map((k) => process.env[k]).find(Boolean);
   const ffmpeg = spawnSync("ffmpeg", ["-version"]).status === 0;
   const out = [];
@@ -703,6 +752,8 @@ export async function narrate(scenes, { dir, provider, model, voice, style = "" 
     }
   }
   const made = out.filter(Boolean).length;
+  const missing = scenes.filter((s, i) => s.voice && !out[i]).length;
+  if (missing && env.UNFOLD_TTS_STRICT === "1") throw new Error(`narrate: ${missing} voiced scenes have no recorded clip (${provider}${key ? "" : `: set ${tts.keys[0]}`})`);
   console.log(`narrate: ${made} of ${scenes.length} scenes have a recorded clip (${provider}, ${model}, ${voice})${made < scenes.length && !key ? `. The others use the browser's voice: set ${tts.keys[0]} to record them` : ""}`);
   return out;
 }
@@ -796,7 +847,7 @@ const TTS = {
     model: "eleven_multilingual_v2",
     voice: "JBFqnCBsd6RMkjVDRZzb",
     request: (text, { key, model, voice }) => ({
-      url: `https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=pcm_24000`,
+      url: `${(process.env.ELEVENLABS_BASE_URL || "https://api.elevenlabs.io").replace(/\/$/, "")}/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=pcm_24000`,
       headers: { "xi-api-key": key },
       body: { text, model_id: model },
     }),
@@ -1031,6 +1082,19 @@ ${HUES.map((h) => `[data-hue="${h}"]{--hue:var(--unfold-${h})}`).join("")}[data-
 @container (max-width:520px){:not([data-keep])>.u-cell .u-num,:not([data-keep])>.u-bar .u-bar-value{display:none}.u-eq math{font-size:14px}.u-steps button{font-size:0;gap:0;padding:4px}.u-controls{gap:8px;flex-direction:column;align-items:stretch}.u-ctl{gap:6px 8px}.u-time{flex:none;max-width:none}.u-controls label{gap:4px}}
 @media (max-width:560px){.iso-plate-corner[data-corner="readout"]{left:0;max-width:none;white-space:normal;text-align:right;line-height:1.4}.iso-plate-corner[data-corner="hint"]{display:none}}
 @media (prefers-reduced-motion:reduce){.u-stage *{transition:none!important;animation:none!important}.u-pulse{display:none}}
+.u-stage>.iso-svg{max-height:var(--u-room,none)}
+[data-fill] .iso-plate:has(.u-stage),.iso-plate:fullscreen{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:clamp(44px,6vh,64px) max(clamp(12px,3vw,48px),env(safe-area-inset-left,0px)) clamp(40px,5vh,56px) max(clamp(12px,3vw,48px),env(safe-area-inset-right,0px));box-shadow:none;background:var(--u-card)}
+.iso-plate:fullscreen{overflow:auto}
+[data-fill] .iso-figure:has(.u-stage){margin:0}
+[data-fill] .iso-legend,[data-fill]>:not(.iso-figure){width:min(900px,100% - 32px);margin-left:auto;margin-right:auto}
+[data-fill] .iso-legend{margin-top:20px}
+:is([data-fill],.iso-plate:fullscreen) .u-eq math{font-size:clamp(20px,.9vw + 10px,32px)}
+:is([data-fill],.iso-plate:fullscreen) :is(.u-say,.u-cc){font-size:clamp(14px,.45vw + 9px,21px)}
+:is([data-fill],.iso-plate:fullscreen) .u-steps button{font-size:clamp(11px,.3vw + 7px,14px)}
+:is([data-fill],.iso-plate:fullscreen) .iso-plate-corner{font-size:clamp(10.5px,.3vw + 6px,13px)}
+[data-unfold-video] .u-steps :is(.u-play,.u-voice,.u-full){display:none}
+[data-unfold-video] .u-stage[data-voice] .u-cc{display:grid}
+[data-unfold-video] .u-stage:focus-visible{outline:none}
 `;
 
 // A function on named axes (curves, loss landscapes, growth rates). One scale serves the curve, the ticks and
@@ -1124,7 +1188,9 @@ export const notesHtml = (sections, { summary = "Reference: what differs, what i
 
 // The anatomy card and page, with the unfold styles and runtime added.
 // theme: "dark", "light", or "auto" (follows the reader's system setting: light for most readers of a blog or docs).
-export function pageHtml({ title, theme = "dark", body, script = "", width = 900 }) {
+// width: "full" (the default) fills the whole window of any device: the card is the screen, and the drawing scales to
+// fit it. A number in px keeps the old centred column, for a page that embeds the figure in longer text.
+export function pageHtml({ title, theme = "dark", body, script = "", width = "full" }) {
   const auto = theme === "auto" ? `@media (prefers-color-scheme:light){html{color-scheme:light}.iso[data-theme="auto"]{${lightTokens(iso.ISO_CSS + UNFOLD_CSS)}}}` : "";
   return iso.pageHtml({ title, theme, width, body: `<style>${UNFOLD_CSS}${auto}</style>${body}`, script: runtimeScript(script) + script });
 }
@@ -1132,7 +1198,8 @@ const lightTokens = (css) => [...css.matchAll(/(?:body|\.iso)\[data-theme="light
 
 // The same page as a claude.ai Artifact fragment: no document skeleton, and the theme follows the viewer
 // (dark first; light under prefers-color-scheme or an explicit data-theme on the root).
-export function artifactHtml({ title, body, script = "", width = 900 }) {
+export function artifactHtml({ title, body, script = "", width = "full" }) {
+  const full = width === "full";
   const light = (css) =>
     css.replace(/(?:body|\.iso)\[data-theme="light"\]\{([^}]*)\}/g, (_, rules) => `@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .iso{${rules}}}:root[data-theme="light"] .iso{${rules}}`);
   const page = `
@@ -1140,11 +1207,11 @@ export function artifactHtml({ title, body, script = "", width = 900 }) {
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--page:#f2f2ef;color-scheme:light}}
 :root[data-theme="light"]{--page:#f2f2ef;color-scheme:light}
 *{box-sizing:border-box}
-body{background:var(--page);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body{margin:0;background:var(--page)${full ? "" : ";padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))"}}
 .iso{background:var(--u-page);color:var(--u-text);font:14px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
-.iso-page{width:min(${width}px,100%);margin:0 auto;padding-block:40px 64px}`;
+${full ? ".iso-page{width:100%;margin:0;padding-block:0 64px}" : `.iso-page{width:min(${width}px,100%);margin:0 auto;padding-block:40px 64px}`}`;
   const js = (runtimeScript(script) + script).replace(/<\/(script)/gi, "<\\/$1");
-  return `<title>${esc(title)}</title><meta name="claude:viewport-fit-sides" content="cover"><style>${light(iso.ISO_CSS + UNFOLD_CSS)}${page}</style><div class="iso"><main class="iso-page">${body}</main></div><script type="module">${js}</script>`;
+  return `<title>${esc(title)}</title><meta name="claude:viewport-fit-sides" content="cover"><style>${light(iso.ISO_CSS + UNFOLD_CSS)}${page}</style><div class="iso"><main class="iso-page"${full ? " data-fill" : ""}>${body}</main></div><script type="module">${js}</script>`;
 }
 
 // node kit/concept-kit.mjs --check: cleanEnds on synthetic clips (a tone stands for speech).

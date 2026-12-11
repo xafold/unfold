@@ -48,6 +48,8 @@ The output is one standalone HTML page with no runtime dependencies. The style c
 - Scenes morph from the big picture down to single values.
 - The reader does the operation (insert, search, step, send, match) on their own input.
 - Each scene can have a recorded voice, and the figure lights the part that the voice talks about.
+- The page fills the whole screen of any device (a phone, a laptop, a TV), also inside a claude.ai Artifact. A Full screen button hides the browser around it.
+- A narrated MP4 of the figure, with captions, is one command (`scripts/video.mjs`).
 
 ## Install
 
@@ -75,7 +77,7 @@ To build and check figures, you also need on your computer:
 
 - Node.js 20.10 or later
 - Google Chrome or Chromium, for the screenshot checks
-- ffmpeg, only to record a demo video (`scripts/record.mjs`)
+- ffmpeg, only to make a video (`scripts/video.mjs`, `scripts/record.mjs`)
 
 There is no `package.json` and nothing to `npm install`.
 
@@ -114,6 +116,7 @@ You can also call the skill by name. A plugin skill has the plugin name in front
 |---|---|
 | `--voice` (default) | Claude writes a narration script (`script.md`). You approve it. Then each scene is recorded with a text-to-speech provider, and the figure follows the voice. |
 | `--no-voice` | No narration. Each scene gets a short text in the card instead. "no audio" or "text only" in the request means the same thing. |
+| `--video` | Also makes a narrated MP4 of the finished figure. "make a video" in the request means the same thing. |
 
 ### Voice providers
 
@@ -184,13 +187,28 @@ What each command does:
 4. `shoot.mjs` captures every scene. It fails on console errors, sideways scroll, overlapping text, or an equation that is too wide.
 5. `words.mjs` checks the reader text against its budget. It prints `words ok`.
 
-To record a demo like the one above, run this from the example folder:
+### Make a video
+
+`scripts/video.mjs` builds a figure, plays its tour full screen in headless Chrome at 1920 x 1080, and writes an MP4 with the voice and the narration as captions. It needs ffmpeg and Chrome. Run it from the repo root:
+
+```bash
+# with the clips the figure already has
+node scripts/video.mjs examples/attention-head --out /tmp/attention-head
+
+# with every scene read again by ElevenLabs (the key comes from your shell, never from a file)
+export ELEVENLABS_API_KEY=...        # in your shell profile, not in the chat
+node scripts/video.mjs examples/attention-head --tts elevenlabs --out /tmp/attention-head-elevenlabs
+```
+
+Options: `--voice <ElevenLabs voice ID>`, `--size 1080x1920` for a vertical phone video, `--theme light`, `--gif`. The new clips are saved in the figure's `voice/` folder, so a second run makes no request.
+
+`node scripts/video.mjs --check` tests the voice path without a browser or a key: a local server answers like the ElevenLabs API, and the check looks at each request, the clips in the page, the cache, a refused key and the final MP4. Add `--live` to also send one real request when `ELEVENLABS_API_KEY` is set.
+
+To record a README demo of the card instead (an MP4 and a fast GIF without sound), run this from the example folder:
 
 ```bash
 node ../../scripts/record.mjs attention-head.html --out /tmp/attention-head-demo
 ```
-
-It writes an MP4 with the voice and a fast GIF without sound.
 
 Some models check against real tools. `function-call` runs python3, node, ruby, gcc, java and rustc. `dijkstra` checks against networkx when it is installed. A missing tool is skipped with a message.
 

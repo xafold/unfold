@@ -25,7 +25,9 @@ It was inspired by the `anatomy` skill. A small part of anatomy's code is adapte
 | `kit/concept-kit.mjs` | The only kit file. Forms, scenes, runtime, CSS, `pageHtml` and `artifactHtml`. |
 | `kit/iso.mjs` | The card, page, iso camera, solids and the `--u-*` theme tokens. Adapted from anatomy's `iso-kit.mjs`. API in `references/iso.md`. |
 | `scripts/shoot.mjs` | Captures every scene's finished state in dark, light, 390 px and reduced motion. It fails on console errors, sideways scroll, visible text in the drawing that overlaps other text, and an equation wider than the equation bar. |
-| `scripts/record.mjs` | Records a page's narrated tour: an MP4 with the voice and a 6x silent GIF. Needs ffmpeg. About 2.5 min for `attention-head`. |
+| `scripts/video.mjs` | A narrated MP4 of an example: builds it (`--artifact` into a temp folder), records it full-window at 1920 x 1080 with captions. `--tts elevenlabs` reads every scene again (key from `ELEVENLABS_API_KEY` only). `--check` tests the voice path against a local mock of the ElevenLabs API, with no browser and no key. |
+| `scripts/record.mjs` | Records a page's narrated tour: an MP4 with the voice and a 6x silent GIF. Needs ffmpeg. About 2.5 min for `attention-head`. `--viewport --video` records the whole window as a video (what `video.mjs` uses). |
+| `scripts/mux.mjs` | ffmpeg helpers shared by `record.mjs` and `video.mjs`: timed frames and clips to MP4, GIF, `probe`, `loudness`. |
 | `scripts/drive.mjs` | Headless Chrome driver used by `shoot.mjs` and `record.mjs` (from anatomy). It starts Chrome with `--mute-audio`, so a check or a recording never plays the voice on this computer. Chrome still opens an audio stream, but the stream carries only silence (checked 2026-11-05). `record.mjs` takes the sound from the page's own clips, not from Chrome. |
 | `brand/` | Logo, icon, social card (`node brand/logo.mjs` builds them with Chrome) and the README demo (`attention-head-demo.gif`, `.mp4`). |
 | `scripts/words.mjs` | Checks the reader text of a built page against its budget (sentences per scene, sentence length, semicolons, notes prose, and reader text that names `model.mjs` or `build.mjs`). `--text` prints plain text for the explain-clear linter. |
@@ -47,6 +49,16 @@ node build.mjs --artifact /path/to/out.html      # claude.ai Artifact page (foll
 node ../../scripts/shoot.mjs <name>.html --scenes N --out /tmp/some-dir
 node ../../scripts/words.mjs <name>.html          # text budget; prints "words ok"
 ```
+
+From the repo root:
+
+```bash
+node scripts/video.mjs --check                                   # voice path against a mock ElevenLabs server; prints "video check ok"
+node scripts/video.mjs examples/attention-head --out /tmp/ah     # MP4 with the checked-in clips (needs Chrome)
+node scripts/video.mjs examples/attention-head --tts elevenlabs --out /tmp/ah-11  # every scene read by ElevenLabs
+```
+
+Pages fill the whole window by default (`pageHtml` and `artifactHtml` take `width: "full"`); a number gives the old centred column.
 
 `/unfold --no-voice <topic>` makes a figure with no narration (a short `say` text per scene); `--voice` is the default. `node build.mjs` records each scene's narration with the TTS provider pinned in its `narrate` call (`gemini`, `openai` or `elevenlabs`; keys `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ELEVENLABS_API_KEY`) when that key is set, and caches the MP3 clips in the example's `voice/` folder. The clips are checked in, so a rebuild needs no key. Without a key or a clip, the page uses the browser's voice. `UNFOLD_TTS_PROVIDER`, `UNFOLD_TTS_MODEL` and `UNFOLD_TTS_VOICE` set the defaults for a build that pins nothing. The voiced examples pin `gemini` and `Kore`. OpenAI and ElevenLabs were tested only with a fake key on 2026-11-04 (the request and the 401 error), not with a real recording. A change to a scene's `voice` text records a new clip. Delete the old clip by hand. `btree-insert` and `attention-head` keep their narration in `script.md` (read by `readScript`); the other examples still keep it in `build.mjs`. In `attention-head`, each script line has a `[cue]`, and `CUES` in `build.mjs` lights the part of the figure that the voice talks about. The new `btree-insert` script is not recorded yet, so its checked-in page still has the old narration: build it after recording. The free tier allows 10 TTS requests a day per model. `node kit/concept-kit.mjs --check` tests `cleanEnds`, which removes the click before the first word and the burst after the last word.
 
@@ -107,4 +119,6 @@ To check that a change still generalizes, start a fresh general-purpose agent wi
 - `regex-nfa` takes the reader's input string, but not their own pattern: the graph layout is placed by hand for `a(b|c)*d`.
 - `dijkstra` and `backprop` both draw a node-link graph by hand. By the kit rule, a shared helper is now due, but the shared part is not found yet.
 - The event-loop simulator supports only one 0 ms timer, and it does not model rendering.
+- `record.mjs` (and so `video.mjs`) takes one screenshot at a time, about 5 to 10 a second, so a fast move looks stepped in a video. The voice is timed exactly.
+- `video.mjs` and the full-window layout were written on 2026-12-11 in a cloud session with no Chrome: `video.mjs --check` passed there, but the browser recording and the full-window pages were not seen in a real browser yet. Check them on this machine first.
 - `revealCss` entrances replay each time a scene opens. They do not replay when the user picks a different focus item.
