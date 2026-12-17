@@ -1,0 +1,66 @@
+name: One Bad Bit voice render
+on:
+  push:
+    branches: [unfold-elevenlabs-preview-20261217]
+    paths: [.github/workflows/unfold-elevenlabs-preview.yml]
+permissions: {}
+jobs:
+  render:
+    if: github.repository == 'xafold/unfold'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Generate timed voice and encrypt it
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+        shell: bash
+        run: |
+          cat > render.mjs <<'UNFOLD_RENDER'
+          import { constants, createCipheriv, publicEncrypt, randomBytes } from 'node:crypto';
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const input = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+          const key = process.env.ELEVENLABS_API_KEY;
+          if (!key) throw new Error('The ELEVENLABS_API_KEY repository secret is not accessible to this job.');
+          const voices = { George:'JBFqnCBsd6RMkjVDRZzb', Sarah:'EXAVITQu4vr4xnSDxMaL' };
+          const model = 'eleven_multilingual_v2';
+          const jobs = input.phase === 'audition'
+            ? Object.keys(voices).map(name => ({ name, index:0 }))
+            : input.script.map((_, index) => ({ name:input.phase, index }));
+          const rows = [];
+          for (const {name,index} of jobs) {
+            if (!Object.hasOwn(voices,name)) throw new Error('Unknown voice');
+            const lines = input.script[index];
+            const text = lines.join(' ');
+            const res = await fetch('https://api.elevenlabs.io/v1/text-to-speech/' + voices[name] + '/with-timestamps?output_format=mp3_44100_128', {
+              method:'POST', redirect:'error', signal:AbortSignal.timeout(45_000),
+              headers:{ 'Content-Type':'application/json', 'xi-api-key':key },
+              body:JSON.stringify({ text, model_id:model, voice_settings:{stability:0.49, similarity_boost:0.76, style:0.13, speed:1} }),
+            });
+            if (!res.ok) throw new Error(`ElevenLabs returned HTTP ${res.status} (${name}, scene ${index+1}). No response details logged.`);
+            const data = await res.json();
+            const a = data.alignment;
+            if (!a || a.characters.join('') !== text || !data.audio_base64) throw new Error('Incomplete audio or character alignment');
+            let offset = 0;
+            const beats = lines.map(line => { const t=a.character_start_times_seconds[offset]; offset += Array.from(line).length+1; return t; });
+            if (!beats.every((x,i)=>Number.isFinite(x) && x>=0 && (i===0 || x>=beats[i-1]))) throw new Error('Invalid audio cue timing');
+            rows.push({name,index,voice:text,beats,seconds:a.character_end_times_seconds.at(-1),audio:data.audio_base64});
+            console.log(`Received ${name}, scene ${index+1}.`);
+          }
+          const iv=randomBytes(12), aes=randomBytes(32);
+          const cipher=createCipheriv('aes-256-gcm',aes,iv);
+          const encrypted=Buffer.concat([cipher.update(JSON.stringify(rows)),cipher.final()]);
+          const encKey=publicEncrypt({key:input.pub,padding:constants.RSA_PKCS1_OAEP_PADDING,oaepHash:'sha256'},aes);
+          const b=x=>x.toString('base64');
+          writeFileSync('unfold-audio-encrypted.json', JSON.stringify({ key:b(encKey),iv:b(iv),tag:b(cipher.getAuthTag()),payload:b(encrypted) }));
+          UNFOLD_RENDER
+          cat > voice-input.json <<'UNFOLD_INPUT'
+          {"pub": "-----BEGIN PUBLIC KEY-----\nMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEApQ6c1TVT9U8LV4teWOwm\nuD6Is4qU37Bm72kAzCXqWe61ZrWgHvgipf3KL+LyaJIJzcTEDh3Ds5LJ/zDGdc0f\nfTWtfUGprWDFNuKqcfUNazBbtc4ywjjoUQrw17kRzXfbsZ0Gj8YsdTGvDze4E8QW\nH9/5gWAy/sroaK4faLJrDAWP2Izy9y+ge1fre4ExPgVwtdz63wpXaqkZhbUhmqe0\ntRuuq4SnS993wuiiFjhDCaDfmvJ/e+nnok9sV9szz7XpWn0CbV7NMS8xqJ8evtKz\nx+oBac9zFUnnF+MTc7KQwziLOUUzbDtyt+DNmZFRQmmZZVprnG54X8kuoE11qZFG\nW50hyZ7aBGeL5cCkoak8eKDW6PXj+QDWJmBWz/7mC1GM5nSunzzVLhGXFtWDi6Xs\nJDU+0yd7bdD066qXDfX3t7imZucaHcbSiZVyoDcfF4MCEOKMXiH/8WQffnEkX6HC\ne29SXzDBg6bV8v9XsV1HQDQ1YX3Isrf+RF3j/6GSimALAgMBAAE=\n-----END PUBLIC KEY-----\n", "script": [["Here are sixty-four pixels. Could two numbers tell us enough to draw them again?", "Move the dot. The pixels change, but the picture is still mostly about where the dot went."]], "phase": "audition"}
+          UNFOLD_INPUT
+          node render.mjs voice-input.json
+      - name: Save encrypted audio only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: one-bad-bit-encrypted
+          path: unfold-audio-encrypted.json
+          if-no-files-found: error
+          retention-days: 1
